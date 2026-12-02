@@ -1,9 +1,19 @@
 
 import os
-from flask import Flask, jsonify
-from dotenv import load_dotenv
+import bcrypt
 
-from database import init_db, close_db
+from flask import (
+    Flask,
+    jsonify,
+    request,
+    render_template,
+    redirect,
+    url_for,
+    flash
+)
+
+from dotenv import load_dotenv
+from database import init_db, close_db, get_db
 
 load_dotenv()
 
@@ -36,7 +46,53 @@ def create_app():
             "status": "running"
         })
 
-    return app
+    # Registration
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+
+        if request.method == "POST":
+
+            full_name = request.form["full_name"].strip()
+            username = request.form["username"].strip()
+            email = request.form["email"].strip().lower()
+            password = request.form["password"]
+
+            # Hash the password
+            password_hash = bcrypt.hashpw(
+                password.encode("utf-8"),
+                bcrypt.gensalt()
+            ).decode("utf-8")
+
+            db = get_db()
+
+            try:
+                with db.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO users
+                        (full_name, username, email, password_hash)
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (full_name, username, email, password_hash)
+                    )
+
+                db.commit()
+
+                flash(
+                    "Account created successfully! Please log in.",
+                    "success"
+                )
+
+                return redirect(url_for("login"))
+
+            except Exception:
+                db.rollback()
+                flash(
+                    "Username or email may already exist.",
+                    "error"
+                )
+
+        return render_template("auth/register.html")
 
 
 app = create_app()
