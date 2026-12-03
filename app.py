@@ -9,14 +9,25 @@ from flask import (
     render_template,
     redirect,
     url_for,
-    flash
+    flash,
+    session
 )
 
 from dotenv import load_dotenv
 from database import init_db, close_db, get_db
+from functools import wraps
 
 load_dotenv()
+def login_required(view):
+    @wraps(view)
+    def wrapped_view(**kwargs):
+        if "user_id" not in session:
+            flash("Please log in to access this page.", "error")
+            return redirect(url_for("login"))
 
+        return view(**kwargs)
+
+    return wrapped_view
 
 def create_app():
     app = Flask(__name__)
@@ -93,6 +104,66 @@ def create_app():
                 )
 
         return render_template("auth/register.html")
+
+
+    # Login
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+
+        if request.method == "POST":
+
+            email = request.form["email"].strip().lower()
+            password = request.form["password"]
+
+            db = get_db()
+
+            with db.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, full_name, username, email, password_hash, role
+                    FROM users
+                    WHERE email = %s
+                    """,
+                    (email,)
+                )
+
+                user = cursor.fetchone()
+
+            if user and bcrypt.checkpw(
+                password.encode("utf-8"),
+                user[4].encode("utf-8")
+            ):
+
+                session.clear()
+
+                session["user_id"] = user[0]
+                session["full_name"] = user[1]
+                session["username"] = user[2]
+                session["role"] = user[5]
+
+                flash("Welcome back!", "success")
+
+                return redirect(url_for("home"))
+
+            flash("Invalid email or password.", "error")
+
+        return render_template("auth/login.html")
+
+
+    @app.route("/logout")
+    def logout():
+        session.clear()
+        flash("You have been logged out.", "success")
+        return redirect(url_for("login"))
+
+
+    @app.route("/dashboard")
+    @login_required
+    def dashboard():
+        return f"Welcome to Gagetz, {session['full_name']}!"
+    return app
+
+
 
 
 app = create_app()
