@@ -1,0 +1,45 @@
+
+{% extends "base.html" %}
+
+{% block title %}Products | Gagetz{% endblock %}
+
+{% block content %}
+
+<h1>Our Products</h1>
+<p>Explore our latest gadgets.</p>
+
+<div style="display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;">
+
+    {% for product in products %}
+        <div style="background: white; padding: 20px; border-radius: 8px;">
+
+            <h3>{{ product[1] }}</h3>
+
+            <p>{{ product[2] }}</p>
+
+            <p><strong>R{{ "%.2f"|format(product[3]) }}</strong></p>
+
+            <p>Category: {{ product[5] }}</p>
+
+            <p>Stock: {{ product[4] }}</p>
+
+            <a href="{{ url_for('product_detail', product_id=product[0]) }}">
+                View Details
+            </a>
+
+            <form action="{{ url_for('add_to_cart', product_id=product[0]) }}"
+                  method="POST">
+                <button type="submit">Add to Cart</button>
+            </form>
+
+
+        </div>
+    {% else %}
+        <p>No products are currently available.</p>
+    {% endfor %}
+
+</div>
+
+{% endblock %}

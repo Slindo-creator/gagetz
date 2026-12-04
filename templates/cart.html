@@ -1,0 +1,36 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Cart | Gagetz{% endblock %}
+
+{% block content %}
+
+<h1>My Shopping Cart</h1>
+
+{% if cart_items %}
+
+    {% for item in cart_items %}
+        <div style="background: white; padding: 20px; margin-bottom: 15px; border-radius: 8px;">
+
+            <h3>{{ item[1] }}</h3>
+
+            <p>Price: R{{ "%.2f"|format(item[2]) }}</p>
+
+            <p>Quantity: {{ item[3] }}</p>
+
+            <p>Subtotal: R{{ "%.2f"|format(item[4]) }}</p>
+
+        </div>
+    {% endfor %}
+
+    <h2>Total: R{{ "%.2f"|format(total) }}</h2>
+
+{% else %}
+
+    <p>Your cart is currently empty.</p>
+
+{% endif %}
+
+<a href="{{ url_for('products') }}">Continue Shopping</a>
+
+{% endblock %}

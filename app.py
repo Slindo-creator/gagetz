@@ -52,10 +52,7 @@ def create_app():
     # Homepage
     @app.route("/")
     def home():
-        return jsonify({
-            "message": "Welcome to Gagetz!",
-            "status": "running"
-        })
+        return render_template("index.html")
 
     # Registration
     @app.route("/register", methods=["GET", "POST"])
@@ -161,8 +158,118 @@ def create_app():
     @login_required
     def dashboard():
         return f"Welcome to Gagetz, {session['full_name']}!"
-    return app
 
+    @app.route("/products")
+    def products():
+        db = get_db()
+
+        with db.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, name, description, price, stock, category, image
+                FROM products
+                WHERE stock > 0
+                ORDER BY id DESC
+            """)
+
+            products = cursor.fetchall()
+
+        return render_template(
+            "products.html",
+            products=products
+        )
+
+    # Individual product details
+    @app.route("/product/<int:product_id>")
+    def product_detail(product_id):
+        db = get_db()
+
+        with db.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, name, description, price, stock, category, image
+                FROM products
+                WHERE id = %s
+            """, (product_id,))
+
+            product = cursor.fetchone()
+
+        if product is None:
+            flash("Product not found.", "error")
+            return redirect(url_for("products"))
+
+        return render_template(
+            "product_detail.html",
+            product=product
+        )
+
+
+    # Add product to cart
+    @app.route("/cart/add/<int:product_id>", methods=["POST"])
+    @login_required
+    def add_to_cart(product_id):
+        db = get_db()
+
+        with db.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, stock FROM products WHERE id = %s",
+                (product_id,)
+            )
+            product = cursor.fetchone()
+
+            if product is None:
+                flash("Product not found.", "error")
+                return redirect(url_for("products"))
+
+            if product[1] < 1:
+                flash("This product is out of stock.", "error")
+                return redirect(url_for("products"))
+
+            cursor.execute(
+                """
+                INSERT INTO cart (user_id, product_id, quantity)
+                VALUES (%s, %s, 1)
+                ON CONFLICT (user_id, product_id)
+                DO UPDATE SET quantity = cart.quantity + 1
+                WHERE cart.quantity < %s
+                """,
+                (session["user_id"], product_id, product[1])
+            )
+
+        db.commit()
+        flash("Product added to your cart!", "success")
+        return redirect(url_for("products"))
+
+
+    # Shopping cart
+    @app.route("/cart")
+    @login_required
+    def cart():
+        db = get_db()
+
+        with db.cursor() as cursor:
+            cursor.execute("""
+                SELECT
+                    cart.id,
+                    products.name,
+                    products.price,
+                    cart.quantity,
+                    (products.price * cart.quantity) AS subtotal
+                FROM cart
+                JOIN products ON cart.product_id = products.id
+                WHERE cart.user_id = %s
+                ORDER BY cart.id DESC
+            """, (session["user_id"],))
+
+            cart_items = cursor.fetchall()
+
+        total = sum(item[4] for item in cart_items)
+
+        return render_template(
+            "cart.html",
+            cart_items=cart_items,
+            total=total
+        )
+
+    return app
 
 
 

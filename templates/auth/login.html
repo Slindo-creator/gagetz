@@ -1,47 +1,29 @@
+import os
+import bcrypt
+import psycopg
+from getpass import getpass
+from dotenv import load_dotenv
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | Gagetz</title>
-</head>
-<body>
+load_dotenv(".env")
 
-    <main>
-        <h1>Welcome Back</h1>
-        <p>Sign in to your Gagetz account.</p>
+email = input("Enter your registered email: ").strip().lower()
+password = getpass("Enter your password: ")
 
-        <form method="POST" action="{{ url_for('login') }}">
+with psycopg.connect(os.getenv("DATABASE_URL")) as db:
+    with db.cursor() as cursor:
+        cursor.execute(
+            "SELECT password_hash FROM users WHERE email = %s",
+            (email,)
+        )
+        user = cursor.fetchone()
 
-            <div>
-                <label for="email">Email Address</label>
-                <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                >
-            </div>
+if not user:
+    print("Account not found in PostgreSQL.")
+else:
+    stored_hash = user[0].encode("utf-8")
+    print("Account found in PostgreSQL.")
 
-            <div>
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    required
-                >
-            </div>
-
-            <button type="submit">Sign In</button>
-
-        </form>
-
-        <p>Don't have an account?
-            <a href="{{ url_for('register') }}">Create an account</a>
-        </p>
-    </main>
-
-</body>
-</html>
+    if bcrypt.checkpw(password.encode("utf-8"), stored_hash):
+        print("Password verification: SUCCESS")
+    else:
+        print("Password verification: FAILED")

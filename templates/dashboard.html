@@ -1,0 +1,18 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="dashboard">
+    <h1>Welcome back, {{ full_name }}!</h1>
+
+    <p>Your Gagetz account dashboard.</p>
+
+    <div class="dashboard-actions">
+        <a href="{{ url_for('products') }}">Browse Products</a>
+        <a href="{{ url_for('orders') }}">My Orders</a>
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+</div>
+
+{% endblock %}
