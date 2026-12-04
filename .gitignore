@@ -15,3 +15,5 @@ __pycache__/
 
 # Testing cache
 .pytest_cache/
+
+gagetz_backup.sql
